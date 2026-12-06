@@ -1,12 +1,13 @@
 import childProcess from 'node:child_process';
 import { promisify } from 'node:util';
 
+import { bot } from '.';
 import * as logger from './logger';
 import { escapeHtmlText } from './escape';
 import { SINO_FILE_CENTER_CHAT_ID, userstatus } from '.';
 
-import type { Context } from 'telegraf';
-import type { Message, Update } from 'telegraf/types';
+import { InputFile, type Context } from 'grammy';
+import type { Update } from 'grammy/types';
 
 const promisedExec = promisify(childProcess.exec);
 export async function exec(command: string) {
@@ -90,31 +91,28 @@ function isValidShellCommand(cmdline: string[]) {
   );
 }
 
-export async function fromContext(ctx: Context<Update.MessageUpdate<Message.TextMessage>>) {
-  const text = ctx.text.split(/\s+/).slice(1);
+export async function fromContext(ctx: Context) {
+  const text = ctx.msg!.text!.split(/\s+/).slice(1);
   if (!text[0]) {
     ctx.reply('你不給咱命令运行个啥嘛! 咱这命令就已经是 Shell 了喵...');
   } else if (isValidShellCommand(text)) {
     const v = await execNoShellTimeoutPlain(text);
     if (v.length > OUTPUT_LIMIT_LENGTH) {
-      ctx.sendChatAction('upload_document');
-      ctx.replyWithDocument({
-        source: Buffer.from(v),
-        filename: text.join('_') + '.txt'
-      }, {
+      ctx.replyWithChatAction('upload_document');
+      ctx.replyWithDocument(new InputFile(Buffer.from(v), text.join('_') + '.txt'), {
         caption: `Command output too long (${v.length} > ${OUTPUT_LIMIT_LENGTH})!\nHere is your output text document.`
       });
       logger.info('[shell]', text, 'output too long:', v.length);
     } else {
-      ctx.replyWithHTML(`<pre>${escapeHtmlText(v)}</pre>`);
+      ctx.reply(`<pre>${escapeHtmlText(v)}</pre>`, {parse_mode:'HTML'});
     }
   } else {
     ctx.reply(text[0] + ': inaccessible or not found');
   }
 }
 
-export async function fromContextInlineQuery(ctx: Context<Update.InlineQueryUpdate> & {match: RegExpExecArray}) {
-  const cmdline = ctx.match[1].split(/\s+/);
+export async function fromContextInlineQuery(ctx: Context) {
+  const cmdline = ctx.match![1].split(/\s+/);
   if (!isValidShellCommand(cmdline)) {
     const description = cmdline[0] +': inaccessible or not found';
     return ctx.answerInlineQuery([{
@@ -128,7 +126,7 @@ export async function fromContextInlineQuery(ctx: Context<Update.InlineQueryUpda
       }
     }]);
   }
-  userstatus.set(ctx.inlineQuery.from.id, [
+  userstatus.set(ctx.inlineQuery!.from.id, [
     ['shell', cmdline.map(v => Buffer.from(v).toString('base64')).join('-')]
   ]);
   return ctx.answerInlineQuery([{
@@ -143,25 +141,22 @@ export async function fromContextInlineQuery(ctx: Context<Update.InlineQueryUpda
     reply_markup: {
       inline_keyboard: [[{
         text: Math.random() > .3 ? '少女祈祷中...' : '少女折寿中...',
-        url: `tg://user?id=${ctx.botInfo.id}`
+        url: `tg://user?id=${bot.botInfo.id}`
       }]]
     }
   }]);
 }
 
-export async function fromContextInlineChosen(ctx: Context<Update.ChosenInlineResultUpdate>) {
-  const resid = ctx.chosenInlineResult.result_id.split(':');
+export async function fromContextInlineChosen(ctx: Context) {
+  const resid = ctx.chosenInlineResult!.result_id.split(':');
   resid.shift(); // a useless timestamp
   if (resid.length !== 1 || resid[0] !=='shell') return;
-  const cmdline = userstatus.get(ctx.from.id)?.get('shell')?.split('-').map(v => Buffer.from(v, 'base64').toString('utf8'));
+  const cmdline = userstatus.get(ctx.from!.id)?.get('shell')?.split('-').map(v => Buffer.from(v, 'base64').toString('utf8'));
   if (!cmdline) return;
   const v = isValidShellCommand(cmdline) ? await execNoShellTimeoutPlain(cmdline) : cmdline[0] + ': inaccessible or not found';
   if (v.length > OUTPUT_LIMIT_LENGTH) {
-    const m = await ctx.telegram.sendDocument(SINO_FILE_CENTER_CHAT_ID, {
-      source: Buffer.from(v),
-      filename: cmdline.join('_') + '.txt'
-    });
-    setTimeout(() => ctx.telegram.deleteMessage(SINO_FILE_CENTER_CHAT_ID, m.message_id), 3e4);
+    const m = await bot.api.sendDocument(SINO_FILE_CENTER_CHAT_ID, new InputFile(Buffer.from(v),cmdline.join('_') + '.txt'));
+    setTimeout(() => bot.api.deleteMessage(SINO_FILE_CENTER_CHAT_ID, m.message_id), 3e4);
     await ctx.editMessageMedia({
       type: 'document',
       media: m.document.file_id,

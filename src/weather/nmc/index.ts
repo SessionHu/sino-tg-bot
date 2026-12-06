@@ -2,7 +2,7 @@ import * as logger from '../../logger';
 import * as frames2matroska from '../../ffmpeg/frames2matroska';
 import { raderURLs } from './dom';
 
-import type { InputFile } from 'telegraf/types';
+import { InputFile } from 'grammy';
 
 export type StationId = string;
 export type NMCDateTime = `${string}-${string}-${string} ${string}:${string}`;
@@ -387,12 +387,9 @@ export async function provinceCity(provincode: string): Promise<{
 export async function rader(wr: WeatherRadar, preferStaticImage = false): Promise<InputFile> {
   const urls = await raderURLs(NMC_BASE + wr.url, HEADERS);
   try {
-    if (urls.length && !preferStaticImage) return {
-      source: await frames2matroska.fromURLs(urls, HEADERS),
-      filename: crypto.randomUUID() + '.mkv.mp4'
-    };
+    if (urls.length && !preferStaticImage) return new InputFile(await frames2matroska.fromURLs(urls, HEADERS), crypto.randomUUID() + '.mkv.mp4');
   } catch (e) {
     logger.warn(e);
   }
-  return { url: IMAGE_BASE + wr.image };
+  return new InputFile(IMAGE_BASE + wr.image);
 }

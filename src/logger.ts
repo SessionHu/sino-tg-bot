@@ -1,5 +1,5 @@
-import type { Context } from 'telegraf';
-import type { Message, Update } from 'telegraf/types';
+import type { Context } from 'grammy';
+import type { Message, Update } from 'grammy/types';
 
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' |'FATAL';
 
@@ -54,12 +54,12 @@ export function warn(...data: any[]) {
 
 export function logMessageUniversal(o: {
   date: number,
-  username?: string,
+  username?: string | undefined,
   /**
    * Type of chat, can be either “private”, “group”, “supergroup” or “channel”.
    */
   source: 'private' | 'group' | 'supergroup' | 'channel',
-  title?: string,
+  title?: string | undefined,
   /**
    * Text, Sticker, Media, etc.
    */
@@ -74,14 +74,15 @@ export function logMessageUniversal(o: {
   info(...p);
 }
 
-export function logMessage(ctx: Context<Update.MessageUpdate<Message>>) {
+export function logMessage(ctx: Context) {
+  if (!ctx.message || !ctx.chat) return;
   let typ: string, text: string;
-  if ('sticker' in ctx.message) {
+  if ('sticker' in ctx.message && ctx.message.sticker) {
     typ = 'sticker';
     text = ctx.message.sticker.emoji || ctx.message.sticker.file_id
   } else {
     typ = 'text';
-    text = ctx.text ?? ''
+    text = ctx.message.text ?? ''
   }
   logMessageUniversal({
     date: ctx.message.date,

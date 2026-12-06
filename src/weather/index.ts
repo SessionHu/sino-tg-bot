@@ -1,4 +1,4 @@
-import type { InlineKeyboardButton, InputFile } from 'telegraf/types';
+import type { InlineKeyboardButton, InputFile } from 'grammy/types';
 
 import * as nmc from './nmc';
 import { escapeHtmlText } from '../escape';

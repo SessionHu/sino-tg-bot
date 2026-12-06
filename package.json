@@ -1,9 +1,9 @@
 {
   "dependencies": {
     "dotenv": "^16.5.0",
+    "grammy": "^1.48.0",
     "node-html-parser": "^7.0.1",
-    "p-limit": "^6.2.0",
-    "telegraf": "^4.16.3"
+    "p-limit": "^6.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.4",
